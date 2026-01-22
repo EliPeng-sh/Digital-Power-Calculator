@@ -68,6 +68,7 @@ export function SoftwarePage() {
   const [adjustMode, setAdjustMode] = useState<'auto' | 'manual'>('auto');
   const [showDualLoopDetails, setShowDualLoopDetails] = useState(false);
   const [activeChart, setActiveChart] = useState<'bode' | 'nyquist' | 'step' | 'sensitivity'>('bode');
+  const [showInnerLoopStability, setShowInnerLoopStability] = useState(false);
 
   // 计算结果（统一入口）
   const unifiedResult = useMemo(() => {
@@ -134,10 +135,51 @@ export function SoftwarePage() {
   const bodeData = unifiedResult.bodeData as BodeData;
   const dualLoop = unifiedResult.dualLoop;
 
+  // 根据showInnerLoopStability选择显示的波德图数据
+  const displayBodeData = useMemo(() => {
+    if (dualLoop && showInnerLoopStability) {
+      // 显示内环波德图
+      const pcmBodeData = bodeData as any;
+      return {
+        frequency: pcmBodeData.frequency,
+        magnitude: pcmBodeData.currentLoopOpenMag || pcmBodeData.magnitude,
+        phase: pcmBodeData.currentLoopOpenPhase || pcmBodeData.phase
+      };
+    }
+    return bodeData;
+  }, [dualLoop, showInnerLoopStability, bodeData]);
+
+  // 根据showInnerLoopStability选择显示的稳定性指标
+  const displayController = useMemo(() => {
+    if (dualLoop && showInnerLoopStability) {
+      return dualLoop.innerLoop;
+    }
+    return controller;
+  }, [dualLoop, showInnerLoopStability, controller]);
+
   // 自动计算的kpki（用于显示对比）
   const autoController = useMemo(() => {
     return calculateBuckController(softwareParams, compensatorType).controller;
   }, [softwareParams, compensatorType]);
+
+  // 自动切换到用户正在调整的环
+  useEffect(() => {
+    if (dualLoop && adjustMode === 'manual') {
+      // 检测用户是否正在调整内环参数
+      const isAdjustingInnerLoop = 
+        (innerManualKp !== null || innerManualKi !== null || innerManualKd !== null);
+      
+      // 检测用户是否正在调整外环参数
+      const isAdjustingOuterLoop = 
+        (manualKp !== null || manualKi !== null || manualKd !== null);
+
+      if (isAdjustingInnerLoop) {
+        setShowInnerLoopStability(true);
+      } else if (isAdjustingOuterLoop) {
+        setShowInnerLoopStability(false);
+      }
+    }
+  }, [innerManualKp, innerManualKi, innerManualKd, manualKp, manualKi, manualKd, adjustMode, dualLoop]);
 
   // 调试：追踪计算结果的变化
   useEffect(() => {
@@ -1164,18 +1206,38 @@ export function SoftwarePage() {
             {/* 双环控制显示 */}
             {dualLoop && (
               <div className="mb-4">
-                <button
-                  onClick={() => setShowDualLoopDetails(!showDualLoopDetails)}
-                  className="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1"
-                >
-                  {showDualLoopDetails ? '隐藏' : '显示'}双环详情
-                </button>
+                <div className="flex gap-2 mb-3">
+                  <button
+                    onClick={() => setShowInnerLoopStability(true)}
+                    className={`text-xs px-3 py-1 rounded-lg transition-colors flex items-center gap-1 ${
+                      showInnerLoopStability
+                        ? 'bg-purple-500 text-white'
+                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                    }`}
+                  >
+                    <Zap className="w-3 h-3" />
+                    内环（电流环）
+                  </button>
+                  <button
+                    onClick={() => setShowInnerLoopStability(false)}
+                    className={`text-xs px-3 py-1 rounded-lg transition-colors flex items-center gap-1 ${
+                      !showInnerLoopStability
+                        ? 'bg-green-500 text-white'
+                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                    }`}
+                  >
+                    <Activity className="w-3 h-3" />
+                    外环（电压环）
+                  </button>
+                </div>
 
                 {showDualLoopDetails && (
                   <div className="mt-3 space-y-3">
                     {/* 内环（电流环）分析 */}
-                    <div className="p-3 bg-orange-500/10 border border-orange-500/30 rounded-xl">
-                      <h3 className="text-sm font-semibold text-orange-400 mb-2">电流环 (内环)</h3>
+                    <div className={`p-3 rounded-xl border ${showInnerLoopStability ? 'bg-purple-500/10 border-purple-500/30' : 'bg-orange-500/10 border-orange-500/30'}`}>
+                      <h3 className={`text-sm font-semibold mb-2 ${showInnerLoopStability ? 'text-purple-400' : 'text-orange-400'}`}>
+                        电流环 (内环)
+                      </h3>
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <div className="flex justify-between">
                           <span className="text-slate-400">相位裕度:</span>
@@ -1237,41 +1299,41 @@ export function SoftwarePage() {
 
             <div className="mb-4 text-center">
               <span className={`inline-block px-4 py-2 rounded-full text-lg font-bold ${
-                controller?.isStable 
+                displayController?.isStable 
                   ? 'bg-green-500/20 text-green-400 border border-green-500/30'
                   : 'bg-red-500/20 text-red-400 border border-red-500/30'
               }`}>
-                {controller?.isStable ? '稳定' : '不稳定'}
+                {displayController?.isStable ? '稳定' : '不稳定'}
               </span>
             </div>
             
             <div className="space-y-3">
               <div className={`flex items-center justify-between p-3 rounded-xl ${
-                (controller?.phaseMargin ?? 0) >= 45 ? 'bg-green-500/20' : 'bg-red-500/20'
+                (displayController?.phaseMargin ?? 0) >= 45 ? 'bg-green-500/20' : 'bg-red-500/20'
               }`}>
                 <span className="text-sm">相位裕度</span>
                 <span className={`font-mono font-semibold ${
-                  (controller?.phaseMargin ?? 0) >= 45 ? 'text-green-400' : 'text-red-400'
+                  (displayController?.phaseMargin ?? 0) >= 45 ? 'text-green-400' : 'text-red-400'
                 }`}>
-                  {(controller?.phaseMargin?.toFixed(1) ?? 'N/A')}° {(controller?.phaseMargin ?? 0) >= 45 ? '' : '(需>45°)'}
+                  {(displayController?.phaseMargin?.toFixed(1) ?? 'N/A')}° {(displayController?.phaseMargin ?? 0) >= 45 ? '' : '(需>45°)'}
                 </span>
               </div>
               
               <div className={`flex items-center justify-between p-3 rounded-xl ${
-                (controller?.gainMargin ?? 0) >= 6 ? 'bg-green-500/20' : 'bg-red-500/20'
+                (displayController?.gainMargin ?? 0) >= 6 ? 'bg-green-500/20' : 'bg-red-500/20'
               }`}>
                 <span className="text-sm">增益裕度</span>
                 <span className={`font-mono font-semibold ${
-                  (controller?.gainMargin ?? 0) >= 6 ? 'text-green-400' : 'text-red-400'
+                  (displayController?.gainMargin ?? 0) >= 6 ? 'text-green-400' : 'text-red-400'
                 }`}>
-                  {(controller?.gainMargin ?? 0) > 100 ? '>100 dB' : `${(controller?.gainMargin?.toFixed(1) ?? 'N/A')} dB`} {(controller?.gainMargin ?? 0) >= 6 ? '' : '(需>6dB)'}
+                  {(displayController?.gainMargin ?? 0) > 100 ? '>100 dB' : `${(displayController?.gainMargin?.toFixed(1) ?? 'N/A')} dB`} {(displayController?.gainMargin ?? 0) >= 6 ? '' : '(需>6dB)'}
                 </span>
               </div>
               
               <div className="flex items-center justify-between p-3 rounded-xl bg-slate-700/50">
                 <span className="text-sm">交叉频率</span>
                 <span className="font-mono font-semibold text-blue-400">
-                  {controller ? (controller.crossoverFreq / 1000).toFixed(2) : 'N/A'} kHz
+                  {displayController ? (displayController.crossoverFreq / 1000).toFixed(2) : 'N/A'} kHz
                 </span>
               </div>
               
@@ -1382,12 +1444,12 @@ export function SoftwarePage() {
 
             {activeChart === 'bode' && (
               <BodePlot 
-                data={bodeData} 
+                data={displayBodeData} 
                 stability={{
-                  phaseMargin: controller?.phaseMargin ?? 0,
-                  gainMargin: controller?.gainMargin ?? 0,
-                  crossoverFreq: controller?.crossoverFreq ?? 0,
-                  isStable: controller?.isStable ?? false,
+                  phaseMargin: displayController?.phaseMargin ?? 0,
+                  gainMargin: displayController?.gainMargin ?? 0,
+                  crossoverFreq: displayController?.crossoverFreq ?? 0,
+                  isStable: displayController?.isStable ?? false,
                 }} 
               />
             )}

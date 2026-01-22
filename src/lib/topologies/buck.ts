@@ -1009,6 +1009,8 @@ export function calculateSCMController(
 export interface PCMBodeData extends BodeData {
   currentLoopMag?: number[];
   currentLoopPhase?: number[];
+  currentLoopOpenMag?: number[];
+  currentLoopOpenPhase?: number[];
   voltageLoopMag?: number[];
   voltageLoopPhase?: number[];
   outputImpedance?: number[];
@@ -1170,6 +1172,8 @@ export function calculatePCMController(
   const phase: number[] = [];
   const currentLoopMag: number[] = [];
   const currentLoopPhase: number[] = [];
+  const currentLoopOpenMag: number[] = [];  // 内环开环幅值
+  const currentLoopOpenPhase: number[] = [];  // 内环开环相位
   const voltageLoopMag: number[] = [];
   const voltageLoopPhase: number[] = [];
   const outputImpedance: number[] = [];
@@ -1204,8 +1208,28 @@ export function calculatePCMController(
     // Fm(s) ≈ Fm / (1 + s*Tm)
     const Fm_eff = Fm / Math.sqrt(1 + Math.pow(w * Tsw / (2 * Math.PI), 2));
 
-    // 电流环开环传递函数
-    const Gci_loop = cMul(Gci, { re: Fm_eff * K_sense, im: 0 });
+    // 内环控制器传递函数 Gci_controller(s)
+    let Gci_controller: Complex;
+    if (compensatorType === 'TypeII' && innerFz1 > 0 && innerFp1 > 0) {
+      const wz = 2 * Math.PI * innerFz1, wp = 2 * Math.PI * innerFp1;
+      const numC: Complex = { re: innerKp, im: innerKp * w / wz };
+      const denC = cMul(s, { re: 1, im: w / wp });
+      Gci_controller = cDiv(numC, denC);
+    } else if (compensatorType === 'PI') {
+      // PI: Gc(s) = Kp + Ki/s
+      Gci_controller = { re: innerKp, im: -innerKi / w };
+    } else {
+      // TypeI: Gc(s) = Kp/s
+      Gci_controller = cDiv({ re: innerKp, im: 0 }, s);
+    }
+
+    // 电流环开环传递函数（包含控制器）
+    // Tci_open(s) = Gci_controller(s) * Gci(s) * Fm * K_sense
+    const Gci_loop = cMul(cMul(Gci_controller, Gci), { re: Fm_eff * K_sense, im: 0 });
+
+    // 保存内环开环传递函数数据（用于稳定性分析）
+    currentLoopOpenMag.push(20 * Math.log10(cMag(Gci_loop)));
+    currentLoopOpenPhase.push(cPhase(Gci_loop) * 180 / Math.PI);
 
     // 电流环闭环传递函数 Tci(s) = Gci_loop / (1 + Gci_loop)
     const Tci = cDiv(Gci_loop, { re: 1 + Gci_loop.re, im: Gci_loop.im });
@@ -1274,8 +1298,8 @@ export function calculatePCMController(
     audioSusceptibility.push(20 * Math.log10(cMag(Gvs)));
   }
 
-  // 电流环稳定性分析
-  const innerResult = analyzeStability({ frequency, magnitude: currentLoopMag, phase: currentLoopPhase });
+  // 电流环稳定性分析（使用开环传递函数）
+  const innerResult = analyzeStability({ frequency, magnitude: currentLoopOpenMag, phase: currentLoopOpenPhase });
 
   // 电压环稳定性分析
   const outerResult = analyzeStability({ frequency, magnitude, phase });
@@ -1319,6 +1343,7 @@ export function calculatePCMController(
     bodeData: {
       frequency, magnitude, phase,
       currentLoopMag, currentLoopPhase,
+      currentLoopOpenMag, currentLoopOpenPhase,
       voltageLoopMag, voltageLoopPhase,
       outputImpedance, audioSusceptibility,
       nyquistReal, nyquistImag, sensitivityMag,
@@ -1542,6 +1567,8 @@ export function calculateACMController(
   const phase: number[] = [];
   const currentLoopMag: number[] = [];
   const currentLoopPhase: number[] = [];
+  const currentLoopOpenMag: number[] = [];  // 内环开环幅值
+  const currentLoopOpenPhase: number[] = [];  // 内环开环相位
   const voltageLoopMag: number[] = [];
   const voltageLoopPhase: number[] = [];
   const outputImpedance: number[] = [];
@@ -1585,6 +1612,12 @@ export function calculateACMController(
 
     // 电流环开环
     const Gci_loop = cMul(Gci, innerComp);
+    
+    // 保存内环开环传递函数数据（用于稳定性分析）
+    currentLoopOpenMag.push(20 * Math.log10(cMag(Gci_loop)));
+    currentLoopOpenPhase.push(cPhase(Gci_loop) * 180 / Math.PI);
+
+    // 电流环闭环
     const Tci = cDiv(Gci_loop, { re: 1 + Gci_loop.re, im: Gci_loop.im });
 
     currentLoopMag.push(20 * Math.log10(cMag(Tci)));
@@ -1649,7 +1682,7 @@ export function calculateACMController(
     audioSusceptibility.push(20 * Math.log10(cMag(Gvs)));
   }
 
-  const innerResult = analyzeStability({ frequency, magnitude: currentLoopMag, phase: currentLoopPhase });
+  const innerResult = analyzeStability({ frequency, magnitude: currentLoopOpenMag, phase: currentLoopOpenPhase });
   const outerResult = analyzeStability({ frequency, magnitude, phase });
   const stepRes = calculateStepResponseSim(Vin, Vout, L, C, ESR, R, outerKp, outerKi, outerKd, compensatorType, fsw, Tdelay);
 
@@ -1690,6 +1723,7 @@ export function calculateACMController(
         bodeData: {
           frequency, magnitude, phase,
           currentLoopMag, currentLoopPhase,
+          currentLoopOpenMag, currentLoopOpenPhase,
           voltageLoopMag, voltageLoopPhase,
           outputImpedance, audioSusceptibility,
           nyquistReal, nyquistImag, sensitivityMag,
