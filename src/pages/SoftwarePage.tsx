@@ -1929,6 +1929,31 @@ const TabButton = ({
                   )}
                 </div>
 
+                {/* 3.5. 零阶保持器传递函数 HZOH(s) */}
+                <div className="p-4 bg-slate-900/50 rounded-xl border border-slate-700/50">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-sm font-medium text-slate-300">3.5. 零阶保持器传递函数 HZOH(s)</span>
+                    <span className="text-xs px-2 py-0.5 rounded bg-blue-500/30 text-blue-300">
+                      数字控制
+                    </span>
+                  </div>
+                  <div className="text-xs font-mono text-blue-300 bg-slate-800/80 px-3 py-2 rounded mb-2">
+                    HZOH(s) = (1 - e^(-s×Tsw)) / (s×Tsw)
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-slate-400">|HZOH(jω)| = |sin(ωTsw/2)| / (ωTsw/2)</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-slate-400">φ_ZOH = -ωTsw/2</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-xs mt-2">
+                      <div className="text-slate-500">Tsw = {formatEngineering(softwareParams.fsw ? 1 / softwareParams.fsw : 0, 's')}</div>
+                      <div className="text-slate-500">fc = {formatEngineering(controller?.crossoverFreq ?? 0, 'Hz')}</div>
+                    </div>
+                  </div>
+                </div>
+
                 {/* 4. 环路总传递函数 */}
                 <div className="p-4 bg-gradient-to-br from-green-500/10 to-emerald-500/10 rounded-xl border border-green-500/30">
                   <div className="flex items-center gap-2 mb-2">
@@ -1938,23 +1963,23 @@ const TabButton = ({
                   {/* 根据控制模式显示不同的环路传递函数 */}
                   {unifiedResult.transferFunctionDetails?.mode === 'VCM' && (
                     <div className="text-xs font-mono text-green-300 bg-slate-800/80 px-3 py-2 rounded mb-2">
-                      T(s) = Gvd(s) × Gc(s) × Hdelay(s)
+                      T(s) = Gvd(s) × Gc(s) × HZOH(s) × Hdelay(s)
                     </div>
                   )}
                   
                   {unifiedResult.transferFunctionDetails?.mode === 'SCM' && (
                     <div className="text-xs font-mono text-green-300 bg-slate-800/80 px-3 py-2 rounded mb-2">
-                      T(s) = Gci(s) × Gc(s) × Hdelay(s)
+                      T(s) = Gci(s) × Gc(s) × HZOH(s) × Hdelay(s)
                     </div>
                   )}
                   
                   {unifiedResult.transferFunctionDetails?.mode === 'PCM' && (
                     <div className="space-y-1">
                       <div className="text-xs font-mono text-green-300 bg-slate-800/80 px-3 py-2 rounded mb-2">
-                        电流环: Tci(s) = Gci(s) × Gc_i(s) × Hdelay(s)
+                        电流环: Tci(s) = Gci(s) × Gc_i(s) × HZOH(s) × Hdelay(s)
                       </div>
                       <div className="text-xs font-mono text-green-300 bg-slate-800/80 px-3 py-2 rounded">
-                        电压环: Tcv(s) = Gcv(s) × Gc_v(s) × Hdelay(s)
+                        电压环: Tcv(s) = Gcv(s) × Gc_v(s) × HZOH(s) × Hdelay(s)
                       </div>
                     </div>
                   )}
@@ -1962,10 +1987,10 @@ const TabButton = ({
                   {unifiedResult.transferFunctionDetails?.mode === 'ACM' && (
                     <div className="space-y-1">
                       <div className="text-xs font-mono text-green-300 bg-slate-800/80 px-3 py-2 rounded mb-2">
-                        电流环: Tci(s) = Gci(s) × Gc_i(s) × Hdelay(s)
+                        电流环: Tci(s) = Gci(s) × Gc_i(s) × HZOH(s) × Hdelay(s)
                       </div>
                       <div className="text-xs font-mono text-green-300 bg-slate-800/80 px-3 py-2 rounded">
-                        电压环: Tcv(s) = Gcv(s) × Gc_v(s) × Hdelay(s)
+                        电压环: Tcv(s) = Gcv(s) × Gc_v(s) × HZOH(s) × Hdelay(s)
                       </div>
                     </div>
                   )}

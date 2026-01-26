@@ -383,7 +383,7 @@ function generateLLCBodeData(
   const gainCurve: number[] = [];
   const phaseCurve: number[] = [];
 
-  const { Lr, Lm, Cr, Vout, Iout, fsw_min, fsw_max, Vin_min, Vin_max } = params;
+  const { Lr, Lm, Cr, Vout, Iout, fsw_min, fsw_max, fsw_nom, Vin_min, Vin_max } = params;
   const fr = 1 / (2 * Math.PI * Math.sqrt(Lr * Cr));
   const k = Lm / Lr;
   const Re = Vout / Iout;
@@ -419,9 +419,21 @@ function generateLLCBodeData(
     // 延迟相位
     const phi_delay = -omega * Tdelay * 180 / Math.PI;
 
-    // 开环传递函数
-    const G_open = G_llc * G_ctrl;
-    const phi_open = phi_llc + phi_ctrl + phi_delay;
+    // 零阶保持器（ZOH）
+    // H_ZOH(s) = (1 - e^(-s*Tsw)) / (s*Tsw)
+    // |H_ZOH(jω)| = |sin(ωTsw/2)| / (ωTsw/2)
+    // φ_ZOH = -ωTsw/2
+    const Tw_zoh = omega / fsw_nom; // ωTsw
+    let G_zoh = 1;
+    let phi_zoh = 0;
+    if (Tw_zoh > 0) {
+      G_zoh = Math.abs(Math.sin(Tw_zoh / 2)) / (Tw_zoh / 2);
+      phi_zoh = -Tw_zoh / 2 * 180 / Math.PI;
+    }
+
+    // 开环传递函数：T(s) = G_llc × G_ctrl × H_ZOH × H_delay
+    const G_open = G_llc * G_ctrl * G_zoh;
+    const phi_open = phi_llc + phi_ctrl + phi_zoh + phi_delay;
 
     // 闭环传递函数
     const G_closed = G_open / (1 + G_open);

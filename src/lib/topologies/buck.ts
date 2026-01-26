@@ -398,8 +398,21 @@ export function calculateBuckController(
       Hdelay = { re: Math.cos(Tw), im: -Math.sin(Tw) }; // 直接使用相移
     }
 
-    // 环路总计
-    const total = cMul(cMul(Gvd, Gc), Hdelay);
+    // 零阶保持器（ZOH）
+    // H_ZOH(s) = (1 - e^(-s*Tsw)) / (s*Tsw)
+    // |H_ZOH(jω)| = |sin(ωTsw/2)| / (ωTsw/2)
+    // φ_ZOH = arg(1 - e^(-jωTsw)) - arg(jωTsw)
+    let Hzoh: Complex = { re: 1, im: 0 };
+    const Tw_zoh = Tsw * w;
+    if (Tw_zoh > 0) {
+      const sin_half = Math.sin(Tw_zoh / 2);
+      const mag_zoh = Math.abs(sin_half) / (Tw_zoh / 2);
+      const phase_zoh = -Tw_zoh / 2; // arg(1 - e^(-jωTsw)) = -ωTsw/2
+      Hzoh = { re: mag_zoh * Math.cos(phase_zoh), im: mag_zoh * Math.sin(phase_zoh) };
+    }
+
+    // 环路总计：T(s) = Gvd(s) × Gc(s) × H_ZOH(s) × H_delay(s)
+    const total = cMul(cMul(cMul(Gvd, Gc), Hzoh), Hdelay);
     magnitude.push(20 * Math.log10(cMag(total)));
     let p = cPhase(total) * 180 / Math.PI;
     while (p > 180) p -= 360;
@@ -481,7 +494,7 @@ export function calculateBuckController(
       targetPM
     },
     loop: {
-      loopTransferFunction: 'T(s) = Gvd(s) × Gc(s) × Hdelay(s)',
+      loopTransferFunction: 'T(s) = Gvd(s) × Gc(s) × HZOH(s) × Hdelay(s)',
       stability: {
         isStable: analysis.isStable,
         phaseMargin: analysis.phaseMargin,
