@@ -165,6 +165,20 @@ export function SoftwarePage() {
     return calculateBuckController(softwareParams, compensatorType).controller;
   }, [softwareParams, compensatorType]);
 
+  // 格式转换辅助函数
+  const formatForCode = (value: number, paramName: string) => {
+    const floatValue = value.toFixed(6);
+    const q15Value = Math.round(value * 32768);
+    const q31Value = Math.round(value * 2147483648);
+
+    return {
+      q15: q15Value,
+      q15Formula: `(${floatValue} * 32768)`,
+      q31: q31Value,
+      q31Formula: `(${floatValue} * 2147483648)`
+    };
+  };
+
   // 自动切换到用户正在调整的环
   useEffect(() => {
     if (dualLoop && adjustMode === 'manual') {
@@ -1096,10 +1110,22 @@ const TabButton = ({
                       <div>
                         <p className="text-xs text-slate-500">Kp</p>
                         <p className="text-lg font-mono font-bold text-purple-400">{dualLoop.innerLoop.Kp.toFixed(4)}</p>
+                        <div className="mt-1 space-y-0.5">
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q15格式：{formatForCode(dualLoop.innerLoop.Kp, 'Kp').q15}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.innerLoop.Kp, 'Kp').q15Formula}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q31格式：{formatForCode(dualLoop.innerLoop.Kp, 'Kp').q31}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.innerLoop.Kp, 'Kp').q31Formula}</p>
+                        </div>
                       </div>
                       <div>
                         <p className="text-xs text-slate-500">Ki</p>
                         <p className="text-lg font-mono font-bold text-purple-400">{dualLoop.innerLoop.Ki.toFixed(6)}</p>
+                        <div className="mt-1 space-y-0.5">
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q15格式：{formatForCode(dualLoop.innerLoop.Ki, 'Ki').q15}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.innerLoop.Ki, 'Ki').q15Formula}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q31格式：{formatForCode(dualLoop.innerLoop.Ki, 'Ki').q31}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.innerLoop.Ki, 'Ki').q31Formula}</p>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1109,10 +1135,22 @@ const TabButton = ({
                       <div>
                         <p className="text-xs text-slate-500">Kp</p>
                         <p className="text-lg font-mono font-bold text-blue-400">{dualLoop.outerLoop.Kp.toFixed(4)}</p>
+                        <div className="mt-1 space-y-0.5">
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q15格式：{formatForCode(dualLoop.outerLoop.Kp, 'Kp').q15}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.outerLoop.Kp, 'Kp').q15Formula}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q31格式：{formatForCode(dualLoop.outerLoop.Kp, 'Kp').q31}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.outerLoop.Kp, 'Kp').q31Formula}</p>
+                        </div>
                       </div>
                       <div>
                         <p className="text-xs text-slate-500">Ki</p>
                         <p className="text-lg font-mono font-bold text-blue-400">{dualLoop.outerLoop.Ki.toFixed(6)}</p>
+                        <div className="mt-1 space-y-0.5">
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q15格式：{formatForCode(dualLoop.outerLoop.Ki, 'Ki').q15}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.outerLoop.Ki, 'Ki').q15Formula}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q31格式：{formatForCode(dualLoop.outerLoop.Ki, 'Ki').q31}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.outerLoop.Ki, 'Ki').q31Formula}</p>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1123,10 +1161,26 @@ const TabButton = ({
                   <div>
                     <p className="text-xs text-slate-500">Kp</p>
                     <p className="text-lg font-mono font-bold text-green-400">{autoController?.Kp?.toFixed(4) ?? 'N/A'}</p>
+                    {autoController?.Kp && (
+                      <div className="mt-1 space-y-0.5">
+                        <p className="text-[10px] text-slate-600 font-mono truncate">Q15格式：{formatForCode(autoController.Kp, 'Kp').q15}</p>
+                        <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(autoController.Kp, 'Kp').q15Formula}</p>
+                        <p className="text-[10px] text-slate-600 font-mono truncate">Q31格式：{formatForCode(autoController.Kp, 'Kp').q31}</p>
+                        <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(autoController.Kp, 'Kp').q31Formula}</p>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <p className="text-xs text-slate-500">Ki</p>
                     <p className="text-lg font-mono font-bold text-green-400">{autoController?.Ki?.toFixed(6) ?? 'N/A'}</p>
+                    {autoController?.Ki && (
+                      <div className="mt-1 space-y-0.5">
+                        <p className="text-[10px] text-slate-600 font-mono truncate">Q15格式：{formatForCode(autoController.Ki, 'Ki').q15}</p>
+                        <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(autoController.Ki, 'Ki').q15Formula}</p>
+                        <p className="text-[10px] text-slate-600 font-mono truncate">Q31格式：{formatForCode(autoController.Ki, 'Ki').q31}</p>
+                        <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(autoController.Ki, 'Ki').q31Formula}</p>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -1195,10 +1249,22 @@ const TabButton = ({
                       <div>
                         <p className="text-xs text-slate-500">Kp</p>
                         <p className="text-lg font-mono font-bold text-purple-400">{dualLoop.innerLoop.Kp.toFixed(4)}</p>
+                        <div className="mt-1 space-y-0.5">
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q15格式：{formatForCode(dualLoop.innerLoop.Kp, 'Kp').q15}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.innerLoop.Kp, 'Kp').q15Formula}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q31格式：{formatForCode(dualLoop.innerLoop.Kp, 'Kp').q31}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.innerLoop.Kp, 'Kp').q31Formula}</p>
+                        </div>
                       </div>
                       <div>
                         <p className="text-xs text-slate-500">Ki</p>
                         <p className="text-lg font-mono font-bold text-purple-400">{dualLoop.innerLoop.Ki.toFixed(6)}</p>
+                        <div className="mt-1 space-y-0.5">
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q15格式：{formatForCode(dualLoop.innerLoop.Ki, 'Ki').q15}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.innerLoop.Ki, 'Ki').q15Formula}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q31格式：{formatForCode(dualLoop.innerLoop.Ki, 'Ki').q31}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.innerLoop.Ki, 'Ki').q31Formula}</p>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1210,10 +1276,22 @@ const TabButton = ({
                       <div>
                         <p className="text-xs text-slate-500">Kp</p>
                         <p className="text-lg font-mono font-bold text-blue-400">{dualLoop.outerLoop.Kp.toFixed(4)}</p>
+                        <div className="mt-1 space-y-0.5">
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q15格式：{formatForCode(dualLoop.outerLoop.Kp, 'Kp').q15}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.outerLoop.Kp, 'Kp').q15Formula}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q31格式：{formatForCode(dualLoop.outerLoop.Kp, 'Kp').q31}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.outerLoop.Kp, 'Kp').q31Formula}</p>
+                        </div>
                       </div>
                       <div>
                         <p className="text-xs text-slate-500">Ki</p>
                         <p className="text-lg font-mono font-bold text-blue-400">{dualLoop.outerLoop.Ki.toFixed(6)}</p>
+                        <div className="mt-1 space-y-0.5">
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q15格式：{formatForCode(dualLoop.outerLoop.Ki, 'Ki').q15}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.outerLoop.Ki, 'Ki').q15Formula}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">Q31格式：{formatForCode(dualLoop.outerLoop.Ki, 'Ki').q31}</p>
+                          <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(dualLoop.outerLoop.Ki, 'Ki').q31Formula}</p>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1224,10 +1302,26 @@ const TabButton = ({
                   <div>
                     <p className="text-xs text-slate-500">Kp</p>
                     <p className="text-xl font-mono font-bold text-blue-400">{controller?.Kp?.toFixed(4) ?? 'N/A'}</p>
+                    {controller?.Kp && (
+                      <div className="mt-1 space-y-0.5">
+                        <p className="text-[10px] text-slate-600 font-mono truncate">Q15格式：{formatForCode(controller.Kp, 'Kp').q15}</p>
+                        <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(controller.Kp, 'Kp').q15Formula}</p>
+                        <p className="text-[10px] text-slate-600 font-mono truncate">Q31格式：{formatForCode(controller.Kp, 'Kp').q31}</p>
+                        <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(controller.Kp, 'Kp').q31Formula}</p>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <p className="text-xs text-slate-500">Ki</p>
                     <p className="text-xl font-mono font-bold text-blue-400">{controller?.Ki?.toFixed(6) ?? 'N/A'}</p>
+                    {controller?.Ki && (
+                      <div className="mt-1 space-y-0.5">
+                        <p className="text-[10px] text-slate-600 font-mono truncate">Q15格式：{formatForCode(controller.Ki, 'Ki').q15}</p>
+                        <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(controller.Ki, 'Ki').q15Formula}</p>
+                        <p className="text-[10px] text-slate-600 font-mono truncate">Q31格式：{formatForCode(controller.Ki, 'Ki').q31}</p>
+                        <p className="text-[10px] text-slate-600 font-mono truncate">{formatForCode(controller.Ki, 'Ki').q31Formula}</p>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
