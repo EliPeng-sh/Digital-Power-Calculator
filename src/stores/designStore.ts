@@ -2,7 +2,7 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { TopologyType, HardwareInputParams, SoftwareInputParams, CompensatorType, ControlMode, PCMParams, ACMParams, SCMParams } from '../lib/topologies/types';
+import { TopologyType, HardwareInputParams, SoftwareInputParams, CompensatorType, ControlMode, PCMParams, ACMParams, SCMParams, LLCHardwareInputParams, LLCSoftwareInputParams } from '../lib/topologies/types';
 
 interface DesignState {
   // 拓扑选择
@@ -54,6 +54,14 @@ interface DesignState {
   setInnerManualKi: (v: number | null) => void;
   innerManualKd: number | null;
   setInnerManualKd: (v: number | null) => void;
+
+  // LLC硬件参数
+  llcHardwareParams: LLCHardwareInputParams;
+  setLlcHardwareParams: (params: Partial<LLCHardwareInputParams>) => void;
+
+  // LLC软件参数
+  llcSoftwareParams: LLCSoftwareInputParams;
+  setLlcSoftwareParams: (params: Partial<LLCSoftwareInputParams>) => void;
 
   // 重置
   resetController: () => void;
@@ -113,6 +121,45 @@ const defaultSCMParams: SCMParams = {
   R_sense: 0.05,
   V_ref: 1.0,
   currentLoopBw: 10000,
+};
+
+// 默认LLC硬件参数
+const defaultLLCHardwareParams: LLCHardwareInputParams = {
+  Vin_min: 350,
+  Vin_nom: 390,
+  Vin_max: 420,
+  Vout: 12,
+  Iout: 10,
+  fsw_min: 80000,
+  fsw_nom: 100000,
+  fsw_max: 120000,
+  efficiency: 0.92,
+  Vf_rect: 0.7,
+  Vf_mos: 0.1,
+};
+
+// 默认LLC软件参数
+const defaultLLCSoftwareParams: LLCSoftwareInputParams = {
+  Vin_min: 350,
+  Vin_nom: 390,
+  Vin_max: 420,
+  Vout: 12,
+  Iout: 10,
+  fsw_min: 80000,
+  fsw_nom: 100000,
+  fsw_max: 120000,
+  Lr: 10e-6,
+  Lm: 50e-6,
+  Cr: 47e-9,
+  efficiency: 0.92,
+  Vf_rect: 0.7,
+  adcBits: 12,
+  pwmBits: 12,
+  computeDelay: 1,
+  enableDelay: true,
+  delayModel: 'basic',
+  pwmUpdateDelay: 1,
+  deadtime: 100e-9,
 };
 
 export const useDesignStore = create<DesignState>()(
@@ -192,6 +239,18 @@ export const useDesignStore = create<DesignState>()(
         return { innerManualKd };
       }),
 
+      // LLC硬件参数
+      llcHardwareParams: defaultLLCHardwareParams,
+      setLlcHardwareParams: (params) => set((state) => ({
+        llcHardwareParams: { ...state.llcHardwareParams, ...params }
+      })),
+
+      // LLC软件参数
+      llcSoftwareParams: defaultLLCSoftwareParams,
+      setLlcSoftwareParams: (params) => set((state) => ({
+        llcSoftwareParams: { ...state.llcSoftwareParams, ...params }
+      })),
+
       resetController: () => set({ manualKp: null, manualKi: null, manualKd: null, innerManualKp: null, innerManualKi: null, innerManualKd: null }),
 
       resetAll: () => set({
@@ -210,6 +269,8 @@ export const useDesignStore = create<DesignState>()(
         innerManualKp: null,
         innerManualKi: null,
         innerManualKd: null,
+        llcHardwareParams: defaultLLCHardwareParams,
+        llcSoftwareParams: defaultLLCSoftwareParams,
       }),
     }),
     {

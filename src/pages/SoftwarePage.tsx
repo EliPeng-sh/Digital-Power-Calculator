@@ -3,13 +3,14 @@
 import { useMemo, useState, useEffect } from 'react';
 import { useDesignStore } from '../stores/designStore';
 import { calculateBuckController, formatEngineering, calculateUnifiedController, BodeData, PCMBodeData, calculateTransientMetrics, calculateLowFreqMetrics, TransferFunctionDetails } from '../lib/topologies/buck';
-import { CompensatorType, ControlMode, DualLoopResult } from '../lib/topologies/types';
+import { calculateLLCController, formatLLCEngineering } from '../lib/topologies/llc';
+import { CompensatorType, ControlMode, DualLoopResult, LLCSoftwareOutputParams } from '../lib/topologies/types';
 import { BodePlot } from '../components/BodePlot';
 import { NyquistPlot, StepResponsePlot, SensitivityPlot } from '../components/StabilityCharts';
 import { UnitInput } from '../components/UnitInput';
 import { TransientMetricsCard, LowFreqMetricsCard, KiImpactIndicator } from '../components/MetricsDisplay';
 import { CAPACITANCE_UNITS, INDUCTANCE_UNITS, RESISTANCE_UNITS, VOLTAGE_UNITS, CURRENT_UNITS, FREQUENCY_UNITS } from '../lib/utils';
-import { Activity, Settings, Cpu, Clock, RotateCcw, Sliders, Zap, Shield, Info, AlertTriangle } from 'lucide-react';
+import { Activity, Settings, Cpu, Clock, RotateCcw, Sliders, Zap, Shield, Info, AlertTriangle, Waves } from 'lucide-react';
 
 // 调试：添加一个全局变量来追踪计算次数
 let calculationCount = 0;
@@ -53,6 +54,15 @@ export function SoftwarePage() {
     innerManualKd,
     setInnerManualKd,
     resetController,
+    // LLC参数
+    llcSoftwareParams,
+    setLlcSoftwareParams,
+    llcCompensatorType,
+    setLlcCompensatorType,
+    llcManualKp,
+    setLlcManualKp,
+    llcManualKi,
+    setLlcManualKi,
   } = useDesignStore();
 
   // 调试：记录props变化
@@ -64,6 +74,7 @@ export function SoftwarePage() {
   });
 
   const isMultiphase = topology === 'buck-multi';
+  const isLLC = topology === 'llc';
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [adjustMode, setAdjustMode] = useState<'auto' | 'manual'>('auto');
   const [showDualLoopDetails, setShowDualLoopDetails] = useState(false);
@@ -72,6 +83,17 @@ export function SoftwarePage() {
 
   // 标签页状态管理
   const [activeTab, setActiveTab] = useState<'device' | 'control' | 'compensator' | 'adjust' | 'digital'>('device');
+
+  // LLC计算结果
+  const llcResult = useMemo(() => {
+    if (!isLLC) return null;
+    return calculateLLCController(
+      llcSoftwareParams,
+      llcCompensatorType,
+      llcManualKp ?? undefined,
+      llcManualKi ?? undefined
+    );
+  }, [llcSoftwareParams, llcCompensatorType, llcManualKp, llcManualKi, isLLC]);
 
   // 计算结果（统一入口）
   const unifiedResult = useMemo(() => {
@@ -1758,53 +1780,72 @@ const TabButton = ({
               <h3 className="text-lg font-semibold text-cyan-400 border-b border-slate-700 pb-2">转移函数公式</h3>
               
               <div className="space-y-3">
-                {/* 1. 根据控制模式显示不同的功率级/电流环传递函数 */}
+                {/* 1. 根据拓扑和控制模式显示不同的传递函数 */}
                 <div className="p-4 bg-slate-900/50 rounded-xl border border-slate-700/50">
                   <div className="flex items-center gap-2 mb-2">
                     <span className="text-sm font-medium text-slate-300">
-                      {unifiedResult.transferFunctionDetails?.mode === 'VCM' && '1. 功率级传递函数 Gvd(s)'}
-                      {unifiedResult.transferFunctionDetails?.mode === 'SCM' && '1. 电流环传递函数 Gci(s)'}
-                      {unifiedResult.transferFunctionDetails?.mode === 'PCM' && '1. 电流环传递函数 Gci(s)'}
-                      {unifiedResult.transferFunctionDetails?.mode === 'ACM' && '1. 电流环传递函数 Gci(s)'}
+                      {isLLC && '1. LLC功率级传递函数 GLLC(fn)'}
+                      {!isLLC && unifiedResult.transferFunctionDetails?.mode === 'VCM' && '1. 功率级传递函数 Gvd(s)'}
+                      {!isLLC && unifiedResult.transferFunctionDetails?.mode === 'SCM' && '1. 电流环传递函数 Gci(s)'}
+                      {!isLLC && unifiedResult.transferFunctionDetails?.mode === 'PCM' && '1. 电流环传递函数 Gci(s)'}
+                      {!isLLC && unifiedResult.transferFunctionDetails?.mode === 'ACM' && '1. 电流环传递函数 Gci(s)'}
                     </span>
-                    {isMultiphase && (
+                    {isMultiphase && !isLLC && (
                       <span className="text-xs px-2 py-0.5 rounded bg-purple-500/30 text-purple-300">
                         多相 ({softwareParams.phases}相)
                       </span>
                     )}
                   </div>
                   
-                  {/* 根据控制模式显示不同的公式 */}
-                  {unifiedResult.transferFunctionDetails?.mode === 'VCM' && (
+                  {/* 根据拓扑和控制模式显示不同的公式 */}
+                  {isLLC && (
+                    <div className="text-xs font-mono text-cyan-300 bg-slate-800/80 px-3 py-2 rounded mb-2">
+                      GLLC(fn) = 1 / √[(1 + k - k/fn²)² + Q²(fn - 1/fn)²]
+                    </div>
+                  )}
+                  
+                  {!isLLC && unifiedResult.transferFunctionDetails?.mode === 'VCM' && (
                     <div className="text-xs font-mono text-cyan-300 bg-slate-800/80 px-3 py-2 rounded mb-2">
                       Gvd(s) = Vin × (1 + s×ESR×C) / (1 + s×(L/R + ESR×C) + s²×L×C)
                     </div>
                   )}
                   
-                  {unifiedResult.transferFunctionDetails?.mode === 'SCM' && (
+                  {!isLLC && unifiedResult.transferFunctionDetails?.mode === 'SCM' && (
                     <div className="text-xs font-mono text-cyan-300 bg-slate-800/80 px-3 py-2 rounded mb-2">
                       Gci(s) = 1 / (1 + s×L/R_sense + s²×L×C) × Fm / (1 + Fm×R_sense)
                     </div>
                   )}
                   
-                  {unifiedResult.transferFunctionDetails?.mode === 'PCM' && (
+                  {!isLLC && unifiedResult.transferFunctionDetails?.mode === 'PCM' && (
                     <div className="text-xs font-mono text-cyan-300 bg-slate-800/80 px-3 py-2 rounded mb-2">
                       Gci(s) = 1 / (1 + s×L/R_sense + s²×L×C) × Fm / (1 + Fm×R_sense)
                     </div>
                   )}
                   
-                  {unifiedResult.transferFunctionDetails?.mode === 'ACM' && (
+                  {!isLLC && unifiedResult.transferFunctionDetails?.mode === 'ACM' && (
                     <div className="text-xs font-mono text-cyan-300 bg-slate-800/80 px-3 py-2 rounded mb-2">
                       Gci(s) = R_sense / (1 + s×L/R + s²×L×C)
                     </div>
                   )}
                   
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="text-slate-400">f₀ = {formatEngineering(unifiedResult.transferFunctionDetails?.plant.f0 ?? 0, 'Hz')}</div>
-                    <div className="text-slate-400">Q = {(unifiedResult.transferFunctionDetails?.plant.Q ?? 0).toFixed(2)}</div>
-                    <div className="text-slate-400">G₀ = {unifiedResult.transferFunctionDetails?.plant.G0?.toFixed(1) ?? softwareParams.Vin.toFixed(1)} V</div>
-                    <div className="text-slate-400">fz_esr = {formatEngineering(unifiedResult.transferFunctionDetails?.plant.fz_esr ?? 0, 'Hz')}</div>
-                  </div>
+                  {/* 根据拓扑显示不同的参数 */}
+                  {isLLC && llcResult && (
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="text-slate-400">fr = {formatLLCEngineering(llcResult?.controller?.fsw_operating ? llcResult?.controller?.fsw_operating / 15 : 0, 'Hz')}</div>
+                      <div className="text-slate-400">k = {llcSoftwareParams?.Lm && llcSoftwareParams?.Lr ? (llcSoftwareParams.Lm / llcSoftwareParams.Lr).toFixed(2) : 'N/A'}</div>
+                      <div className="text-slate-400">Q = {llcSoftwareParams?.Lr && llcSoftwareParams?.Cr ? (llcSoftwareParams.Vout / llcSoftwareParams.Iout / (2 * Math.PI * (1 / (2 * Math.PI * Math.sqrt(llcSoftwareParams.Lr * llcSoftwareParams.Cr))) * llcSoftwareParams.Lr)).toFixed(2) : 'N/A'}</div>
+                      <div className="text-slate-400">fn_nom = {llcResult?.controller?.fsw_operating && llcSoftwareParams?.Lr && llcSoftwareParams?.Cr ? (llcResult.controller.fsw_operating / (1 / (2 * Math.PI * Math.sqrt(llcSoftwareParams.Lr * llcSoftwareParams.Cr)))).toFixed(3) : 'N/A'}</div>
+                    </div>
+                  )}
+                  
+                  {!isLLC && (
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="text-slate-400">f₀ = {formatEngineering(unifiedResult.transferFunctionDetails?.plant.f0 ?? 0, 'Hz')}</div>
+                      <div className="text-slate-400">Q = {(unifiedResult.transferFunctionDetails?.plant.Q ?? 0).toFixed(2)}</div>
+                      <div className="text-slate-400">G₀ = {unifiedResult.transferFunctionDetails?.plant.G0?.toFixed(1) ?? softwareParams.Vin.toFixed(1)} V</div>
+                      <div className="text-slate-400">fz_esr = {formatEngineering(unifiedResult.transferFunctionDetails?.plant.fz_esr ?? 0, 'Hz')}</div>
+                    </div>
+                  )}
                 </div>
 
                 {/* 2. 控制器传递函数 */}
