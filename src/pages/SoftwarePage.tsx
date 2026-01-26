@@ -70,13 +70,8 @@ export function SoftwarePage() {
   const [activeChart, setActiveChart] = useState<'bode' | 'nyquist' | 'step' | 'sensitivity'>('bode');
   const [showInnerLoopStability, setShowInnerLoopStability] = useState(false);
 
-  // 左侧栏位区块折叠状态
-  const [collapsedSections, setCollapsedSections] = useState({
-    deviceParams: false,
-    controlMode: false,
-    compensatorType: false,
-    digitalParams: true,
-  });
+  // 标签页状态管理
+  const [activeTab, setActiveTab] = useState<'device' | 'control' | 'compensator' | 'adjust' | 'digital'>('device');
 
   // 计算结果（统一入口）
   const unifiedResult = useMemo(() => {
@@ -219,43 +214,30 @@ export function SoftwarePage() {
     { key: 'R_DCR', label: '电感DCR', units: RESISTANCE_UNITS, min: 1e-6, max: 1, step: 1e-6 },
   ];
 
-  // 折叠区块组件
-  const CollapsibleSection = ({ 
-    title, 
-    icon: Icon, 
-    children, 
-    sectionKey,
-    defaultCollapsed = false 
-  }: { 
-    title: string;
-    icon?: React.ComponentType<{ className?: string }>;
-    children: React.ReactNode;
-    sectionKey: keyof typeof collapsedSections;
-    defaultCollapsed?: boolean;
-  }) => {
-    const isCollapsed = collapsedSections[sectionKey];
-    return (
-      <div className="bg-slate-800/50 rounded-2xl border border-slate-700 overflow-hidden">
-        <button
-          onClick={() => setCollapsedSections(prev => ({ ...prev, [sectionKey]: !prev[sectionKey] }))}
-          className="w-full px-5 py-4 flex items-center justify-between hover:bg-slate-700/30 transition-colors"
-        >
-          <div className="flex items-center gap-2">
-            {Icon && <Icon className="w-5 h-5 text-blue-400" />}
-            <h2 className="text-lg font-semibold">{title}</h2>
-          </div>
-          <span className={`transform transition-transform ${isCollapsed ? 'rotate-0' : 'rotate-180'}`}>
-            ▼
-          </span>
-        </button>
-        {!isCollapsed && (
-          <div className="px-5 pb-5">
-            {children}
-          </div>
-        )}
-      </div>
-    );
-  };
+  // 标签页按钮组件
+const TabButton = ({ 
+  id, 
+  label, 
+  icon: Icon, 
+  active 
+}: { 
+  id: string; 
+  label: string; 
+  icon?: React.ComponentType<{ className?: string }>; 
+  active: boolean;
+}) => (
+  <button
+    onClick={() => setActiveTab(id as any)}
+    className={`flex-1 flex items-center justify-center gap-2 px-2 py-3 rounded-lg transition-all ${
+      active 
+        ? 'bg-blue-500 text-white shadow-lg shadow-blue-500/30' 
+        : 'bg-slate-700/50 text-slate-400 hover:bg-slate-700'
+    }`}
+  >
+    {Icon && <Icon className="w-4 h-4" />}
+    <span className="text-sm font-medium">{label}</span>
+  </button>
+);
 
   return (
     <div className="space-y-6">
@@ -272,30 +254,46 @@ export function SoftwarePage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* 左侧：参数输入 */}
-        <div className="space-y-6">
-          {/* 器件参数 */}
-          <CollapsibleSection title="器件参数" icon={Settings} sectionKey="deviceParams">
-            {/* 多相选择 */}
-            {isMultiphase && (
-              <div className="mb-4 p-3 bg-blue-500/10 rounded-xl border border-blue-500/30">
-                <label className="text-sm text-slate-400 block mb-2">相数</label>
-                <div className="flex gap-2">
-                  {[2, 3, 4].map((p) => (
-                    <button
-                      key={p}
-                      onClick={() => setSoftwareParams({ phases: p })}
-                      className={`flex-1 py-2 rounded-lg font-semibold transition-colors ${
-                        softwareParams.phases === p
-                          ? 'bg-blue-500 text-white'
-                          : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                      }`}
-                    >
-                      {p}相
-                    </button>
-                  ))}
-                </div>
+        <div className="lg:col-span-1 space-y-4 sticky top-20 self-start">
+          {/* 标签页导航 */}
+          <div className="bg-slate-800/50 rounded-2xl p-2 border border-slate-700">
+            <div className="grid grid-cols-5 gap-1">
+              <TabButton id="device" label="器件" icon={Settings} active={activeTab === 'device'} />
+              <TabButton id="control" label="控制" icon={Zap} active={activeTab === 'control'} />
+              <TabButton id="compensator" label="补偿" icon={Sliders} active={activeTab === 'compensator'} />
+              <TabButton id="adjust" label="调参" icon={Sliders} active={activeTab === 'adjust'} />
+              <TabButton id="digital" label="数字" icon={Cpu} active={activeTab === 'digital'} />
+            </div>
+          </div>
+
+          {/* 器件标签页 */}
+          {activeTab === 'device' && (
+            <div className="bg-slate-800/50 rounded-2xl p-5 border border-slate-700">
+              <div className="flex items-center gap-2 mb-4">
+                <Settings className="w-5 h-5 text-blue-400" />
+                <h2 className="text-lg font-semibold">器件参数</h2>
               </div>
-            )}
+              {/* 多相选择 */}
+              {isMultiphase && (
+                <div className="mb-4 p-3 bg-blue-500/10 rounded-xl border border-blue-500/30">
+                  <label className="text-sm text-slate-400 block mb-2">相数</label>
+                  <div className="flex gap-2">
+                    {[2, 3, 4].map((p) => (
+                      <button
+                        key={p}
+                        onClick={() => setSoftwareParams({ phases: p })}
+                        className={`flex-1 py-2 rounded-lg font-semibold transition-colors ${
+                          softwareParams.phases === p
+                            ? 'bg-blue-500 text-white'
+                            : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                        }`}
+                      >
+                        {p}相
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             
             <div className="space-y-3">
               {paramConfigs.map(({ key, label, units, min, max, step }) => {
@@ -334,32 +332,38 @@ export function SoftwarePage() {
                 );
               })}
             </div>
-          </CollapsibleSection>
+            </div>
+          )}
 
-          {/* 控制模式选择 */}
-          <CollapsibleSection title="控制模式" icon={Zap} sectionKey="controlMode">
-            <div className="grid grid-cols-4 gap-2 mb-4">
-              {(['VCM', 'SCM', 'PCM', 'ACM'] as ControlMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  onClick={() => {
-                    setControlMode(mode);
-                    resetController();
-                    setAdjustMode('auto');
-                    // 自动启用对应模式的参数
-                    if (mode === 'SCM') setScmParams({ enable: true });
-                    if (mode === 'PCM') setPcmParams({ enable: true });
-                    if (mode === 'ACM') setAcmParams({ enable: true });
-                  }}
-                  className={`px-3 py-2 text-sm rounded-lg transition-colors ${
-                    controlMode === mode
-                      ? mode === 'VCM' ? 'bg-blue-500' : mode === 'SCM' ? 'bg-cyan-500' : mode === 'PCM' ? 'bg-orange-500' : 'bg-green-500'
-                      : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                  }`}
-                >
-                  {mode === 'VCM' ? '电压模式' : mode === 'SCM' ? '单环电流' : mode === 'PCM' ? '峰值电流' : '平均电流'}
-                </button>
-              ))}
+          {/* 控制标签页 */}
+          {activeTab === 'control' && (
+            <div className="bg-slate-800/50 rounded-2xl p-5 border border-slate-700">
+              <div className="flex items-center gap-2 mb-4">
+                <Zap className="w-5 h-5 text-yellow-400" />
+                <h2 className="text-lg font-semibold">控制模式</h2>
+              </div>
+              <div className="grid grid-cols-4 gap-2 mb-4">
+                {(['VCM', 'SCM', 'PCM', 'ACM'] as ControlMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    onClick={() => {
+                      setControlMode(mode);
+                      resetController();
+                      setAdjustMode('auto');
+                      // 自动启用对应模式的参数
+                      if (mode === 'SCM') setScmParams({ enable: true });
+                      if (mode === 'PCM') setPcmParams({ enable: true });
+                      if (mode === 'ACM') setAcmParams({ enable: true });
+                    }}
+                    className={`px-3 py-2 text-sm rounded-lg transition-colors ${
+                      controlMode === mode
+                        ? mode === 'VCM' ? 'bg-blue-500' : mode === 'SCM' ? 'bg-cyan-500' : mode === 'PCM' ? 'bg-orange-500' : 'bg-green-500'
+                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                    }`}
+                  >
+                    {mode === 'VCM' ? '电压模式' : mode === 'SCM' ? '单环电流' : mode === 'PCM' ? '峰值电流' : '平均电流'}
+                  </button>
+                ))}
             </div>
 
             {/* 控制模式说明 */}
@@ -377,43 +381,42 @@ export function SoftwarePage() {
                 <p>双环平均电流模式，内环精确控制电感电流平均值。</p>
               )}
             </div>
-          </CollapsibleSection>
 
-          {/* PCM参数（仅PCM模式显示） */}
-          {controlMode === 'PCM' && (
-            <div className="bg-slate-800/50 rounded-2xl p-5 border border-slate-700">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-semibold flex items-center gap-2">
-                  <Zap className="w-5 h-5 text-orange-400" />
-                  PCM参数
-                </h2>
-                <button
-                  onClick={() => setPcmParams({ enable: !pcmParams.enable })}
-                  className={`px-3 py-1 text-xs rounded-lg transition-colors ${
-                    pcmParams.enable ? 'bg-green-500 text-white' : 'bg-slate-600 text-slate-300'
-                  }`}
-                >
-                  {pcmParams.enable ? '启用' : '禁用'}
-                </button>
-              </div>
-
-              {pcmParams.enable && (
-                <div className="space-y-3">
-                  <div>
-                    <label className="text-xs text-slate-400">电流采样电阻 (R_sense)</label>
-                    <input
-                      type="number"
-                      value={pcmParams.R_sense}
-                      onChange={(e) => setPcmParams({ R_sense: parseFloat(e.target.value) })}
-                      step="0.001"
-                      min="0.001"
-                      className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
-                    />
+            {/* PCM参数（仅PCM模式显示） */}
+            {controlMode === 'PCM' && (
+              <div className="mt-4 p-4 bg-orange-500/10 border border-orange-500/30 rounded-xl">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-orange-400" />
+                    <h3 className="text-sm font-semibold text-orange-400">PCM参数</h3>
                   </div>
-                  <div>
-                    <label className="text-xs text-slate-400">电流环参考电压 (V_ref)</label>
-                    <input
-                      type="number"
+                  <button
+                    onClick={() => setPcmParams({ enable: !pcmParams.enable })}
+                    className={`px-2 py-1 text-xs rounded-lg transition-colors ${
+                      pcmParams.enable ? 'bg-green-500 text-white' : 'bg-slate-600 text-slate-300'
+                    }`}
+                  >
+                    {pcmParams.enable ? '启用' : '禁用'}
+                  </button>
+                </div>
+
+                {pcmParams.enable && (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-xs text-slate-400">电流采样电阻 (R_sense)</label>
+                      <input
+                        type="number"
+                        value={pcmParams.R_sense}
+                        onChange={(e) => setPcmParams({ R_sense: parseFloat(e.target.value) })}
+                        step="0.001"
+                        min="0.001"
+                        className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-slate-400">电流环参考电压 (V_ref)</label>
+                      <input
+                        type="number"
                       value={pcmParams.V_ref}
                       onChange={(e) => setPcmParams({ V_ref: parseFloat(e.target.value) })}
                       step="0.1"
@@ -448,43 +451,43 @@ export function SoftwarePage() {
                 </div>
               )}
             </div>
-          )}
+            )}
 
-          {/* SCM参数（仅SCM模式显示） */}
-          {controlMode === 'SCM' && (
-            <div className="bg-slate-800/50 rounded-2xl p-5 border border-slate-700">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-semibold flex items-center gap-2">
-                  <Zap className="w-5 h-5 text-cyan-400" />
-                  SCM参数
-                </h2>
-                <button
-                  onClick={() => setScmParams({ enable: !scmParams.enable })}
-                  className={`px-3 py-1 text-xs rounded-lg transition-colors ${
-                    scmParams.enable ? 'bg-cyan-500 text-white' : 'bg-slate-600 text-slate-300'
-                  }`}
-                >
-                  {scmParams.enable ? '启用' : '禁用'}
-                </button>
-              </div>
-
-              {scmParams.enable && (
-                <div className="space-y-3">
-                  <div>
-                    <label className="text-xs text-slate-400">电流采样电阻 (R_sense)</label>
-                    <input
-                      type="number"
-                      value={scmParams.R_sense}
-                      onChange={(e) => setScmParams({ R_sense: parseFloat(e.target.value) })}
-                      step="0.001"
-                      min="0.001"
-                      className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
-                    />
+            {/* SCM参数（仅SCM模式显示） */}
+            {controlMode === 'SCM' && (
+              <div className="mt-4 p-4 bg-cyan-500/10 border border-cyan-500/30 rounded-xl">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-cyan-400" />
+                    <h3 className="text-sm font-semibold text-cyan-400">SCM参数</h3>
                   </div>
-                  <div>
-                    <label className="text-xs text-slate-400">电流环参考电压 (V_ref)</label>
-                    <input
-                      type="number"
+                  <button
+                    onClick={() => setScmParams({ enable: !scmParams.enable })}
+                    className={`px-2 py-1 text-xs rounded-lg transition-colors ${
+                      scmParams.enable ? 'bg-cyan-500 text-white' : 'bg-slate-600 text-slate-300'
+                    }`}
+                  >
+                    {scmParams.enable ? '启用' : '禁用'}
+                  </button>
+                </div>
+
+                {scmParams.enable && (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-xs text-slate-400">电流采样电阻 (R_sense)</label>
+                      <input
+                        type="number"
+                        value={scmParams.R_sense}
+                        onChange={(e) => setScmParams({ R_sense: parseFloat(e.target.value) })}
+                        step="0.001"
+                        min="0.001"
+                        className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-slate-400">电流环参考电压 (V_ref)</label>
+                      <input
+                        type="number"
                       value={scmParams.V_ref}
                       onChange={(e) => setScmParams({ V_ref: parseFloat(e.target.value) })}
                       step="0.1"
@@ -508,53 +511,53 @@ export function SoftwarePage() {
                 </div>
               )}
             </div>
-          )}
+            )}
 
-          {/* ACM参数（仅ACM模式显示） */}
-          {controlMode === 'ACM' && (
-            <div className="bg-slate-800/50 rounded-2xl p-5 border border-slate-700">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-semibold flex items-center gap-2">
-                  <Shield className="w-5 h-5 text-green-400" />
-                  ACM参数
-                </h2>
-                <button
-                  onClick={() => setAcmParams({ enable: !acmParams.enable })}
-                  className={`px-3 py-1 text-xs rounded-lg transition-colors ${
-                    acmParams.enable ? 'bg-green-500 text-white' : 'bg-slate-600 text-slate-300'
-                  }`}
-                >
-                  {acmParams.enable ? '启用' : '禁用'}
-                </button>
-              </div>
+            {/* ACM参数（仅ACM模式显示） */}
+            {controlMode === 'ACM' && (
+              <div className="mt-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-green-400" />
+                    <h3 className="text-sm font-semibold text-green-400">ACM参数</h3>
+                  </div>
+                  <button
+                    onClick={() => setAcmParams({ enable: !acmParams.enable })}
+                    className={`px-2 py-1 text-xs rounded-lg transition-colors ${
+                      acmParams.enable ? 'bg-green-500 text-white' : 'bg-slate-600 text-slate-300'
+                    }`}
+                  >
+                    {acmParams.enable ? '启用' : '禁用'}
+                  </button>
+                </div>
 
-              {acmParams.enable && (
-                <div className="space-y-3">
-                  <div>
-                    <label className="text-xs text-slate-400">电流采样电阻 (R_sense)</label>
-                    <input
-                      type="number"
-                      value={acmParams.R_sense}
-                      onChange={(e) => setAcmParams({ R_sense: parseFloat(e.target.value) })}
-                      step="0.001"
-                      min="0.001"
-                      className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs text-slate-400">电流环参考电压 (V_ref)</label>
-                    <input
-                      type="number"
-                      value={acmParams.V_ref}
-                      onChange={(e) => setAcmParams({ V_ref: parseFloat(e.target.value) })}
-                      step="0.1"
-                      min="0.1"
-                      max="3.3"
-                      className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs text-slate-400">电流环带宽 (Hz)</label>
+                {acmParams.enable && (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-xs text-slate-400">电流采样电阻 (R_sense)</label>
+                      <input
+                        type="number"
+                        value={acmParams.R_sense}
+                        onChange={(e) => setAcmParams({ R_sense: parseFloat(e.target.value) })}
+                        step="0.001"
+                        min="0.001"
+                        className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-slate-400">电流环参考电压 (V_ref)</label>
+                      <input
+                        type="number"
+                        value={acmParams.V_ref}
+                        onChange={(e) => setAcmParams({ V_ref: parseFloat(e.target.value) })}
+                        step="0.1"
+                        min="0.1"
+                        max="3.3"
+                        className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs text-slate-400">电流环带宽 (Hz)</label>
                     <input
                       type="number"
                       value={acmParams.currentLoopBw}
@@ -568,28 +571,35 @@ export function SoftwarePage() {
                 </div>
               )}
             </div>
+            )}
+          </div>
           )}
 
-          {/* 控制器类型 */}
-          <CollapsibleSection title="补偿器类型" icon={Sliders} sectionKey="compensatorType">
-            <div className="grid grid-cols-2 gap-2">
-              {(['PI', 'TypeII', 'TypeIII', 'PID'] as CompensatorType[]).map((type) => (
-                <button
-                  key={type}
-                  onClick={() => { setCompensatorType(type); resetController(); setAdjustMode('auto'); }}
-                  className={`px-3 py-2 text-sm rounded-lg transition-colors ${
-                    compensatorType === type
-                      ? 'bg-purple-500 text-white'
-                      : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                  }`}
-                >
-                  {type}
-                </button>
-              ))}
-            </div>
-            
-            {/* 零极点显示 */}
-            {(compensatorType === 'TypeII' || compensatorType === 'TypeIII') && controller && (
+          {/* 补偿标签页 */}
+          {activeTab === 'compensator' && (
+            <div className="bg-slate-800/50 rounded-2xl p-5 border border-slate-700">
+              <div className="flex items-center gap-2 mb-4">
+                <Sliders className="w-5 h-5 text-purple-400" />
+                <h2 className="text-lg font-semibold">补偿器类型</h2>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {(['PI', 'TypeII', 'TypeIII', 'PID'] as CompensatorType[]).map((type) => (
+                  <button
+                    key={type}
+                    onClick={() => { setCompensatorType(type); resetController(); setAdjustMode('auto'); }}
+                    className={`px-3 py-2 text-sm rounded-lg transition-colors ${
+                      compensatorType === type
+                        ? 'bg-purple-500 text-white'
+                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                    }`}
+                  >
+                    {type}
+                  </button>
+                ))}
+              </div>
+              
+              {/* 零极点显示 */}
+              {(compensatorType === 'TypeII' || compensatorType === 'TypeIII') && controller && (
               <div className="mt-4 p-3 bg-slate-700/50 rounded-lg text-xs">
                 <p className="text-slate-400 mb-2">零极点配置:</p>
                 <div className="grid grid-cols-2 gap-2">
@@ -612,22 +622,28 @@ export function SoftwarePage() {
                 </div>
               </div>
             )}
-          </CollapsibleSection>
+          </div>
+          )}
 
-          {/* 数字控制参数 */}
-          <CollapsibleSection title="数字控制参数" icon={Cpu} sectionKey="digitalParams" defaultCollapsed={true}>
-            <div className="mt-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <label className="text-sm text-slate-400">启用延迟建模</label>
-                <button
-                  onClick={() => setSoftwareParams({ enableDelay: !softwareParams.enableDelay })}
-                  className={`w-12 h-6 rounded-full transition-colors ${
-                    softwareParams.enableDelay ? 'bg-blue-500' : 'bg-slate-600'
-                  }`}
-                >
-                  <div className={`w-5 h-5 bg-white rounded-full transition-transform ${
-                    softwareParams.enableDelay ? 'translate-x-6' : 'translate-x-0.5'
-                  }`} />
+          {/* 数字标签页 */}
+          {activeTab === 'digital' && (
+            <div className="bg-slate-800/50 rounded-2xl p-5 border border-slate-700">
+              <div className="flex items-center gap-2 mb-4">
+                <Cpu className="w-5 h-5 text-cyan-400" />
+                <h2 className="text-lg font-semibold">数字控制参数</h2>
+              </div>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-sm text-slate-400">启用延迟建模</label>
+                  <button
+                    onClick={() => setSoftwareParams({ enableDelay: !softwareParams.enableDelay })}
+                    className={`w-12 h-6 rounded-full transition-colors ${
+                      softwareParams.enableDelay ? 'bg-blue-500' : 'bg-slate-600'
+                    }`}
+                  >
+                    <div className={`w-5 h-5 bg-white rounded-full transition-transform ${
+                      softwareParams.enableDelay ? 'translate-x-6' : 'translate-x-0.5'
+                    }`} />
                 </button>
               </div>
               
@@ -722,26 +738,32 @@ export function SoftwarePage() {
                 </>
               )}
             </div>
-          </CollapsibleSection>
+            </div>
+          )}
 
-          {/* 手动调整 */}
-          <CollapsibleSection title="手动调整" icon={Sliders} sectionKey="manualAdjust">
-            {/* 自动/手动切换 */}
-            <div className="flex gap-1 mb-4">
-              <button
-                onClick={() => { setAdjustMode('auto'); resetController(); }}
-                className={`flex-1 px-3 py-1 text-xs rounded-lg transition-colors ${
-                  adjustMode === 'auto' ? 'bg-green-500 text-white' : 'bg-slate-700 text-slate-300'
-                }`}
-              >
-                自动
-              </button>
-              <button
-                onClick={() => {
-                  setAdjustMode('manual');
-                  // 初始化单环模式（VCM/SCM）的控制器参数
-                  if ((controlMode === 'VCM' || controlMode === 'SCM') && controller) {
-                    if (manualKp === null) setManualKp(controller?.Kp ?? 0.1);
+          {/* 调参标签页 */}
+          {activeTab === 'adjust' && (
+            <div className="bg-slate-800/50 rounded-2xl p-5 border border-slate-700">
+              <div className="flex items-center gap-2 mb-4">
+                <Sliders className="w-5 h-5 text-orange-400" />
+                <h2 className="text-lg font-semibold">手动调整</h2>
+              </div>
+              {/* 自动/手动切换 */}
+              <div className="flex gap-1 mb-4">
+                <button
+                  onClick={() => { setAdjustMode('auto'); resetController(); }}
+                  className={`flex-1 px-3 py-1 text-xs rounded-lg transition-colors ${
+                    adjustMode === 'auto' ? 'bg-green-500 text-white' : 'bg-slate-700 text-slate-300'
+                  }`}
+                >
+                  自动
+                </button>
+                <button
+                  onClick={() => {
+                    setAdjustMode('manual');
+                    // 初始化单环模式（VCM/SCM）的控制器参数
+                    if ((controlMode === 'VCM' || controlMode === 'SCM') && controller) {
+                      if (manualKp === null) setManualKp(controller?.Kp ?? 0.1);
                     if (manualKi === null) setManualKi(controller?.Ki ?? 10);
                     if (manualKd === null) setManualKd(controller?.Kd ?? 0);
                   }
@@ -1050,7 +1072,8 @@ export function SoftwarePage() {
                 </div>
               </div>
             )}
-          </CollapsibleSection>
+            </div>
+          )}
         </div>
 
         {/* 中间：kpki计算与调参 */}
