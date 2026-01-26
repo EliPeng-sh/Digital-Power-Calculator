@@ -70,6 +70,14 @@ export function SoftwarePage() {
   const [activeChart, setActiveChart] = useState<'bode' | 'nyquist' | 'step' | 'sensitivity'>('bode');
   const [showInnerLoopStability, setShowInnerLoopStability] = useState(false);
 
+  // 左侧栏位区块折叠状态
+  const [collapsedSections, setCollapsedSections] = useState({
+    deviceParams: false,
+    controlMode: false,
+    compensatorType: false,
+    digitalParams: true,
+  });
+
   // 计算结果（统一入口）
   const unifiedResult = useMemo(() => {
     calculationCount++;
@@ -211,6 +219,44 @@ export function SoftwarePage() {
     { key: 'R_DCR', label: '电感DCR', units: RESISTANCE_UNITS, min: 1e-6, max: 1, step: 1e-6 },
   ];
 
+  // 折叠区块组件
+  const CollapsibleSection = ({ 
+    title, 
+    icon: Icon, 
+    children, 
+    sectionKey,
+    defaultCollapsed = false 
+  }: { 
+    title: string;
+    icon?: React.ComponentType<{ className?: string }>;
+    children: React.ReactNode;
+    sectionKey: keyof typeof collapsedSections;
+    defaultCollapsed?: boolean;
+  }) => {
+    const isCollapsed = collapsedSections[sectionKey];
+    return (
+      <div className="bg-slate-800/50 rounded-2xl border border-slate-700 overflow-hidden">
+        <button
+          onClick={() => setCollapsedSections(prev => ({ ...prev, [sectionKey]: !prev[sectionKey] }))}
+          className="w-full px-5 py-4 flex items-center justify-between hover:bg-slate-700/30 transition-colors"
+        >
+          <div className="flex items-center gap-2">
+            {Icon && <Icon className="w-5 h-5 text-blue-400" />}
+            <h2 className="text-lg font-semibold">{title}</h2>
+          </div>
+          <span className={`transform transition-transform ${isCollapsed ? 'rotate-0' : 'rotate-180'}`}>
+            ▼
+          </span>
+        </button>
+        {!isCollapsed && (
+          <div className="px-5 pb-5">
+            {children}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* 页面标题 */}
@@ -228,12 +274,7 @@ export function SoftwarePage() {
         {/* 左侧：参数输入 */}
         <div className="space-y-6">
           {/* 器件参数 */}
-          <div className="bg-slate-800/50 rounded-2xl p-5 border border-slate-700">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <Settings className="w-5 h-5 text-blue-400" />
-              器件参数
-            </h2>
-            
+          <CollapsibleSection title="器件参数" icon={Settings} sectionKey="deviceParams">
             {/* 多相选择 */}
             {isMultiphase && (
               <div className="mb-4 p-3 bg-blue-500/10 rounded-xl border border-blue-500/30">
@@ -293,14 +334,10 @@ export function SoftwarePage() {
                 );
               })}
             </div>
-          </div>
+          </CollapsibleSection>
 
           {/* 控制模式选择 */}
-          <div className="bg-slate-800/50 rounded-2xl p-5 border border-slate-700">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <Zap className="w-5 h-5 text-yellow-400" />
-              控制模式
-            </h2>
+          <CollapsibleSection title="控制模式" icon={Zap} sectionKey="controlMode">
             <div className="grid grid-cols-4 gap-2 mb-4">
               {(['VCM', 'SCM', 'PCM', 'ACM'] as ControlMode[]).map((mode) => (
                 <button
@@ -340,7 +377,7 @@ export function SoftwarePage() {
                 <p>双环平均电流模式，内环精确控制电感电流平均值。</p>
               )}
             </div>
-          </div>
+          </CollapsibleSection>
 
           {/* PCM参数（仅PCM模式显示） */}
           {controlMode === 'PCM' && (
@@ -534,11 +571,7 @@ export function SoftwarePage() {
           )}
 
           {/* 控制器类型 */}
-          <div className="bg-slate-800/50 rounded-2xl p-5 border border-slate-700">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <Sliders className="w-5 h-5 text-purple-400" />
-              补偿器类型
-            </h2>
+          <CollapsibleSection title="补偿器类型" icon={Sliders} sectionKey="compensatorType">
             <div className="grid grid-cols-2 gap-2">
               {(['PI', 'TypeII', 'TypeIII', 'PID'] as CompensatorType[]).map((type) => (
                 <button
@@ -579,278 +612,163 @@ export function SoftwarePage() {
                 </div>
               </div>
             )}
-          </div>
+          </CollapsibleSection>
 
           {/* 数字控制参数 */}
-          <div className="bg-slate-800/50 rounded-2xl p-5 border border-slate-700">
-            <button
-              onClick={() => setShowAdvanced(!showAdvanced)}
-              className="flex items-center justify-between w-full"
-            >
-              <div className="flex items-center gap-2">
-                <Cpu className="w-5 h-5 text-cyan-400" />
-                <h2 className="text-lg font-semibold">数字控制参数</h2>
+          <CollapsibleSection title="数字控制参数" icon={Cpu} sectionKey="digitalParams" defaultCollapsed={true}>
+            <div className="mt-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="text-sm text-slate-400">启用延迟建模</label>
+                <button
+                  onClick={() => setSoftwareParams({ enableDelay: !softwareParams.enableDelay })}
+                  className={`w-12 h-6 rounded-full transition-colors ${
+                    softwareParams.enableDelay ? 'bg-blue-500' : 'bg-slate-600'
+                  }`}
+                >
+                  <div className={`w-5 h-5 bg-white rounded-full transition-transform ${
+                    softwareParams.enableDelay ? 'translate-x-6' : 'translate-x-0.5'
+                  }`} />
+                </button>
               </div>
-              <span className="text-slate-400">{showAdvanced ? '−' : '+'}</span>
-            </button>
-            
-            {showAdvanced && (
-              <div className="mt-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-sm text-slate-400">启用延迟建模</label>
-                  <button
-                    onClick={() => setSoftwareParams({ enableDelay: !softwareParams.enableDelay })}
-                    className={`w-12 h-6 rounded-full transition-colors ${
-                      softwareParams.enableDelay ? 'bg-blue-500' : 'bg-slate-600'
-                    }`}
-                  >
-                    <div className={`w-5 h-5 bg-white rounded-full transition-transform ${
-                      softwareParams.enableDelay ? 'translate-x-6' : 'translate-x-0.5'
-                    }`} />
-                  </button>
-                </div>
-                
-                <div>
-                  <label className="text-sm text-slate-400">ADC位数</label>
-                  <select
-                    value={softwareParams.adcBits}
-                    onChange={(e) => setSoftwareParams({ adcBits: parseInt(e.target.value) })}
-                    className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
-                  >
-                    {[8, 10, 12, 14, 16].map((bits) => (
-                      <option key={bits} value={bits}>{bits} bit</option>
-                    ))}
-                  </select>
-                </div>
-                
-                <div>
-                  <label className="text-sm text-slate-400">计算延迟周期</label>
-                  <input
-                    type="number"
-                    value={softwareParams.computeDelay}
-                    onChange={(e) => setSoftwareParams({ computeDelay: parseInt(e.target.value) })}
-                    min={0}
-                    max={5}
-                    className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
-                  />
-                </div>
-                
-                <div>
-                  <label className="text-sm text-slate-400 flex items-center gap-2">
-                    手动指定交叉频率 (fc_override)
-                    <span className="text-xs text-slate-500">(留空则自动计算)</span>
-                  </label>
-                  <input
-                    type="number"
-                    value={softwareParams.fc_override ?? ''}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setSoftwareParams({ fc_override: value ? parseFloat(value) : undefined });
-                    }}
-                    placeholder="自动计算"
-                    min={100}
-                    max={softwareParams.fsw / 2}
-                    step={1000}
-                    className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
-                  />
-                  {softwareParams.fc_override && (
-                    <p className="text-xs text-slate-500 mt-1">
-                      当前值: {formatEngineering(softwareParams.fc_override, 'Hz')} ({(softwareParams.fc_override / softwareParams.fsw * 100).toFixed(1)}% of fsw)
-                    </p>
-                  )}
-                </div>
-                
-                <div>
-                  <label className="text-sm text-slate-400">延迟模型</label>
-                  <select
-                    value={softwareParams.delayModel ?? 'basic'}
-                    onChange={(e) => setSoftwareParams({ delayModel: e.target.value as 'basic' | 'advanced' })}
-                    className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
-                  >
-                    <option value="basic">基础模型（推荐）</option>
-                    <option value="advanced">进阶模型（高精度）</option>
-                  </select>
-                </div>
-                
-                {softwareParams.delayModel === 'advanced' && (
-                  <>
-                    <div>
-                      <label className="text-sm text-slate-400">PWM更新延迟周期</label>
-                      <input
-                        type="number"
-                        value={softwareParams.pwmUpdateDelay ?? 1}
-                        onChange={(e) => setSoftwareParams({ pwmUpdateDelay: parseInt(e.target.value) })}
-                        min={0}
-                        max={2}
-                        className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
-                      />
-                    </div>
-                    
-                    <div>
-                      <label className="text-sm text-slate-400">死区时间 (μs)</label>
-                      <input
-                        type="number"
-                        value={softwareParams.deadtime ? (softwareParams.deadtime * 1e6).toFixed(2) : ''}
-                        onChange={(e) => setSoftwareParams({ deadtime: (parseFloat(e.target.value) || 0) * 1e-6 })}
-                        min={0}
-                        max={1}
-                        step={0.01}
-                        className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
-                      />
-                    </div>
-                  </>
+              
+              <div>
+                <label className="text-sm text-slate-400">ADC位数</label>
+                <select
+                  value={softwareParams.adcBits}
+                  onChange={(e) => setSoftwareParams({ adcBits: parseInt(e.target.value) })}
+                  className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
+                >
+                  {[8, 10, 12, 14, 16].map((bits) => (
+                    <option key={bits} value={bits}>{bits} bit</option>
+                  ))}
+                </select>
+              </div>
+              
+              <div>
+                <label className="text-sm text-slate-400">计算延迟周期</label>
+                <input
+                  type="number"
+                  value={softwareParams.computeDelay}
+                  onChange={(e) => setSoftwareParams({ computeDelay: parseInt(e.target.value) })}
+                  min={0}
+                  max={5}
+                  className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
+                />
+              </div>
+              
+              <div>
+                <label className="text-sm text-slate-400 flex items-center gap-2">
+                  手动指定交叉频率 (fc_override)
+                  <span className="text-xs text-slate-500">(留空则自动计算)</span>
+                </label>
+                <input
+                  type="number"
+                  value={softwareParams.fc_override ?? ''}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setSoftwareParams({ fc_override: value ? parseFloat(value) : undefined });
+                  }}
+                  placeholder="自动计算"
+                  min={100}
+                  max={softwareParams.fsw / 2}
+                  step={1000}
+                  className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
+                />
+                {softwareParams.fc_override && (
+                  <p className="text-xs text-slate-500 mt-1">
+                    当前值: {formatEngineering(softwareParams.fc_override, 'Hz')} ({(softwareParams.fc_override / softwareParams.fsw * 100).toFixed(1)}% of fsw)
+                  </p>
                 )}
               </div>
-            )}
-          </div>
-        </div>
-
-        {/* 中间：kpki计算与调参 */}
-        <div className="space-y-6">
-          {/* kpki智能计算 */}
-          <div className="bg-slate-800/50 rounded-2xl p-5 border border-slate-700">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold">Kp/Ki 参数</h2>
-              <div className="flex gap-1">
-                <button
-                  onClick={() => { setAdjustMode('auto'); resetController(); }}
-                  className={`px-3 py-1 text-xs rounded-lg transition-colors ${
-                    adjustMode === 'auto' ? 'bg-green-500 text-white' : 'bg-slate-700 text-slate-300'
-                  }`}
+              
+              <div>
+                <label className="text-sm text-slate-400">延迟模型</label>
+                <select
+                  value={softwareParams.delayModel ?? 'basic'}
+                  onChange={(e) => setSoftwareParams({ delayModel: e.target.value as 'basic' | 'advanced' })}
+                  className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
                 >
-                  自动
-                </button>
-                <button
-                  onClick={() => {
-                    setAdjustMode('manual');
-                    // 初始化单环模式（VCM/SCM）的控制器参数
-                    if ((controlMode === 'VCM' || controlMode === 'SCM') && controller) {
-                      if (manualKp === null) setManualKp(controller?.Kp ?? 0.1);
-                      if (manualKi === null) setManualKi(controller?.Ki ?? 10);
-                      if (manualKd === null) setManualKd(controller?.Kd ?? 0);
-                    }
-                    // 初始化双环模式（PCM/ACM）的参数
-                    if ((controlMode === 'PCM' || controlMode === 'ACM') && dualLoop) {
-                      // 初始化外环（电压环）手动参数
-                      if (manualKp === null) setManualKp(dualLoop.outerLoop?.Kp ?? 0.05);
-                      if (manualKi === null) setManualKi(dualLoop.outerLoop?.Ki ?? 10);
-                      // 初始化内环（电流环）手动参数
-                      if (innerManualKp === null) setInnerManualKp(dualLoop.innerLoop?.Kp ?? 0.1);
-                      if (innerManualKi === null) setInnerManualKi(dualLoop.innerLoop?.Ki ?? 10);
-                      if (innerManualKd === null) setInnerManualKd(dualLoop.innerLoop?.Kd ?? 0);
-                    }
-                  }}
-                  className={`px-3 py-1 text-xs rounded-lg transition-colors ${
-                    adjustMode === 'manual' ? 'bg-orange-500 text-white' : 'bg-slate-700 text-slate-300'
-                  }`}
-                >
-                  手动
-                </button>
+                  <option value="basic">基础模型（推荐）</option>
+                  <option value="advanced">进阶模型（高精度）</option>
+                </select>
               </div>
-            </div>
-            
-            {/* 自动计算值 */}
-            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
-              <p className="text-xs text-slate-400 mb-2">自动计算值</p>
-              {(controlMode === 'PCM' || controlMode === 'ACM') && dualLoop ? (
-                // 双环模式：显示内环和外环的自动计算值
-                <div className="space-y-2">
-                  <div className="p-2 bg-purple-500/10 border border-purple-500/20 rounded-lg">
-                    <p className="text-xs text-purple-400 mb-1">内环（电流环）</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <p className="text-xs text-slate-500">Kp</p>
-                        <p className="text-lg font-mono font-bold text-purple-400">{dualLoop.innerLoop.Kp.toFixed(4)}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-slate-500">Ki</p>
-                        <p className="text-lg font-mono font-bold text-purple-400">{dualLoop.innerLoop.Ki.toFixed(6)}</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="p-2 bg-blue-500/10 border border-blue-500/20 rounded-lg">
-                    <p className="text-xs text-blue-400 mb-1">外环（电压环）</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <p className="text-xs text-slate-500">Kp</p>
-                        <p className="text-lg font-mono font-bold text-blue-400">{dualLoop.outerLoop.Kp.toFixed(4)}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-slate-500">Ki</p>
-                        <p className="text-lg font-mono font-bold text-blue-400">{dualLoop.outerLoop.Ki.toFixed(6)}</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                // 单环模式（VCM/SCM）：显示单一结果
-                <div className="grid grid-cols-2 gap-3">
+              
+              {softwareParams.delayModel === 'advanced' && (
+                <>
                   <div>
-                    <p className="text-xs text-slate-500">Kp</p>
-                    <p className="text-lg font-mono font-bold text-green-400">{autoController?.Kp?.toFixed(4) ?? 'N/A'}</p>
+                    <label className="text-sm text-slate-400">PWM更新延迟周期</label>
+                    <input
+                      type="number"
+                      value={softwareParams.pwmUpdateDelay ?? 1}
+                      onChange={(e) => setSoftwareParams({ pwmUpdateDelay: parseInt(e.target.value) })}
+                      min={0}
+                      max={2}
+                      className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
+                    />
                   </div>
+                  
                   <div>
-                    <p className="text-xs text-slate-500">Ki</p>
-                    <p className="text-lg font-mono font-bold text-green-400">{autoController?.Ki?.toFixed(6) ?? 'N/A'}</p>
+                    <label className="text-sm text-slate-400">死区时间 (μs)</label>
+                    <input
+                      type="number"
+                      value={softwareParams.deadtime ? (softwareParams.deadtime * 1e6).toFixed(2) : ''}
+                      onChange={(e) => setSoftwareParams({ deadtime: (parseFloat(e.target.value) || 0) * 1e-6 })}
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      className="w-full mt-1 px-3 py-2 bg-slate-700 rounded-lg border border-slate-600"
+                    />
                   </div>
-                </div>
+                </>
               )}
             </div>
+          </CollapsibleSection>
 
-            {/* Kp范围提示 */}
-            <div className="mt-3 p-3 bg-slate-700/30 rounded-lg border border-slate-600/50">
-              <div className="flex items-center gap-2 mb-2">
-                <Info className="w-4 h-4 text-blue-400" />
-                <span className="text-xs font-semibold text-blue-400">Kp 合理范围</span>
-              </div>
-              <div className="text-xs text-slate-400 space-y-1">
-                <p>• 推荐：0.1 ~ 2（典型应用）</p>
-                <p>• 可接受：2 ~ 5（需验证噪声和饱和）</p>
-                <p>• 警告：&gt; 5（可能存在实际应用问题）</p>
-              </div>
-              {/* 动态显示当前 Kp 的状态 */}
-              {(() => {
-                const getKpValue = () => {
-                  if ((controlMode === 'PCM' || controlMode === 'ACM') && dualLoop) {
-                    return Math.max(dualLoop.innerLoop.Kp, dualLoop.outerLoop.Kp);
+          {/* 手动调整 */}
+          <CollapsibleSection title="手动调整" icon={Sliders} sectionKey="manualAdjust">
+            {/* 自动/手动切换 */}
+            <div className="flex gap-1 mb-4">
+              <button
+                onClick={() => { setAdjustMode('auto'); resetController(); }}
+                className={`flex-1 px-3 py-1 text-xs rounded-lg transition-colors ${
+                  adjustMode === 'auto' ? 'bg-green-500 text-white' : 'bg-slate-700 text-slate-300'
+                }`}
+              >
+                自动
+              </button>
+              <button
+                onClick={() => {
+                  setAdjustMode('manual');
+                  // 初始化单环模式（VCM/SCM）的控制器参数
+                  if ((controlMode === 'VCM' || controlMode === 'SCM') && controller) {
+                    if (manualKp === null) setManualKp(controller?.Kp ?? 0.1);
+                    if (manualKi === null) setManualKi(controller?.Ki ?? 10);
+                    if (manualKd === null) setManualKd(controller?.Kd ?? 0);
                   }
-                  return autoController?.Kp ?? 0;
-                };
-                const kp = getKpValue();
-                let status = '正常';
-                let color = 'text-green-400';
-                if (kp > 5) { status = '警告'; color = 'text-red-400'; }
-                else if (kp > 2) { status = '注意'; color = 'text-yellow-400'; }
-                return (
-                  <div className="mt-2 pt-2 border-t border-slate-600/50">
-                    <span className="text-xs text-slate-500">当前状态：</span>
-                    <span className={`text-xs font-semibold ${color}`}>{status}</span>
-                    <span className="text-xs text-slate-500 ml-2">（Kp = {kp.toFixed(2)}）</span>
-                    {/* Kp超出范围时的详细警告 */}
-                    {kp > 5 && (
-                      <div className="mt-2 p-2 bg-red-500/10 border border-red-500/30 rounded">
-                        <div className="flex items-center gap-1 text-xs text-red-400 font-semibold mb-1">
-                          <AlertTriangle className="w-3 h-3" />
-                          <span>Kp 过大风险</span>
-                        </div>
-                        <div className="text-xs text-slate-400 space-y-1">
-                          <p>• PWM 饱和风险：大误差时占空比可能超出范围</p>
-                          <p>• 噪声放大：高频测量噪声会被放大</p>
-                          <p>• 瞬态过冲：负载突变时输出电压波动较大</p>
-                          <p>• 建议降低交叉频率 fc 或增加阻尼</p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
+                  // 初始化双环模式（PCM/ACM）的参数
+                  if ((controlMode === 'PCM' || controlMode === 'ACM') && dualLoop) {
+                    // 初始化外环（电压环）手动参数
+                    if (manualKp === null) setManualKp(dualLoop.outerLoop?.Kp ?? 0.05);
+                    if (manualKi === null) setManualKi(dualLoop.outerLoop?.Ki ?? 10);
+                    // 初始化内环（电流环）手动参数
+                    if (innerManualKp === null) setInnerManualKp(dualLoop.innerLoop?.Kp ?? 0.1);
+                    if (innerManualKi === null) setInnerManualKi(dualLoop.innerLoop?.Ki ?? 10);
+                    if (innerManualKd === null) setInnerManualKd(dualLoop.innerLoop?.Kd ?? 0);
+                  }
+                }}
+                className={`flex-1 px-3 py-1 text-xs rounded-lg transition-colors ${
+                  adjustMode === 'manual' ? 'bg-orange-500 text-white' : 'bg-slate-700 text-slate-300'
+                }`}
+              >
+                手动
+              </button>
             </div>
 
             {/* 手动调参 */}
             {adjustMode === 'manual' && (
-              <div className="space-y-4 p-4 bg-orange-500/10 border border-orange-500/30 rounded-xl">
+              <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold text-orange-400">手动调整</p>
+                  <p className="text-sm font-semibold text-orange-400">参数调整</p>
                   <button
                     onClick={() => {
                       // 重置单环模式（VCM/SCM）的控制器参数
@@ -978,23 +896,24 @@ export function SoftwarePage() {
                                 </div>
                                 <input
                                   type="range"
-                                                                  min={0}
-                                                                  max={20}
-                                                                  step={0.00001}
-                                                                  value={currentInnerKd}
-                                                                  onChange={(e) => setInnerManualKd(parseFloat(e.target.value))}
-                                                                  className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-purple-500"
-                                                                />
-                                                                {/* Kd范围提示 */}
-                                                                <div className="mt-1 text-xs text-slate-500">
-                                                                  <div className="flex items-center gap-1">
-                                                                    <span>推荐：</span>
-                                                                    <span className="text-green-400">Kd &lt; Kp</span>
-                                                                  </div>
-                                                                  <div className="mt-1 text-slate-600 italic">
-                                                                    • Kd 过大会放大高频噪声
-                                                                  </div>
-                                                                </div>                              </div>
+                                  min={0}
+                                  max={20}
+                                  step={0.00001}
+                                  value={currentInnerKd}
+                                  onChange={(e) => setInnerManualKd(parseFloat(e.target.value))}
+                                  className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-purple-500"
+                                />
+                                {/* Kd范围提示 */}
+                                <div className="mt-1 text-xs text-slate-500">
+                                  <div className="flex items-center gap-1">
+                                    <span>推荐：</span>
+                                    <span className="text-green-400">Kd &lt; Kp</span>
+                                  </div>
+                                  <div className="mt-1 text-slate-600 italic">
+                                    • Kd 过大会放大高频噪声
+                                  </div>
+                                </div>
+                              </div>
                             )}
                           </>
                         );
@@ -1131,8 +1050,115 @@ export function SoftwarePage() {
                 </div>
               </div>
             )}
+          </CollapsibleSection>
+        </div>
 
-            {/* 当前使用值 */}
+        {/* 中间：kpki计算与调参 */}
+        <div className="space-y-6">
+          {/* kpki智能计算 */}
+          <div className="bg-slate-800/50 rounded-2xl p-5 border border-slate-700">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold">Kp/Ki 参数</h2>
+            </div>
+            
+            {/* 自动计算值 */}
+            <div className="mb-4 p-4 bg-green-500/10 border border-green-500/30 rounded-xl">
+              <p className="text-xs text-slate-400 mb-2">自动计算值</p>
+              {(controlMode === 'PCM' || controlMode === 'ACM') && dualLoop ? (
+                // 双环模式：显示内环和外环的自动计算值
+                <div className="space-y-2">
+                  <div className="p-2 bg-purple-500/10 border border-purple-500/20 rounded-lg">
+                    <p className="text-xs text-purple-400 mb-1">内环（电流环）</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <p className="text-xs text-slate-500">Kp</p>
+                        <p className="text-lg font-mono font-bold text-purple-400">{dualLoop.innerLoop.Kp.toFixed(4)}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-slate-500">Ki</p>
+                        <p className="text-lg font-mono font-bold text-purple-400">{dualLoop.innerLoop.Ki.toFixed(6)}</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="p-2 bg-blue-500/10 border border-blue-500/20 rounded-lg">
+                    <p className="text-xs text-blue-400 mb-1">外环（电压环）</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <p className="text-xs text-slate-500">Kp</p>
+                        <p className="text-lg font-mono font-bold text-blue-400">{dualLoop.outerLoop.Kp.toFixed(4)}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-slate-500">Ki</p>
+                        <p className="text-lg font-mono font-bold text-blue-400">{dualLoop.outerLoop.Ki.toFixed(6)}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                // 单环模式（VCM/SCM）：显示单一结果
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <p className="text-xs text-slate-500">Kp</p>
+                    <p className="text-lg font-mono font-bold text-green-400">{autoController?.Kp?.toFixed(4) ?? 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Ki</p>
+                    <p className="text-lg font-mono font-bold text-green-400">{autoController?.Ki?.toFixed(6) ?? 'N/A'}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Kp范围提示 */}
+            <div className="mt-3 p-3 bg-slate-700/30 rounded-lg border border-slate-600/50">
+              <div className="flex items-center gap-2 mb-2">
+                <Info className="w-4 h-4 text-blue-400" />
+                <span className="text-xs font-semibold text-blue-400">Kp 合理范围</span>
+              </div>
+              <div className="text-xs text-slate-400 space-y-1">
+                <p>• 推荐：0.1 ~ 2（典型应用）</p>
+                <p>• 可接受：2 ~ 5（需验证噪声和饱和）</p>
+                <p>• 警告：&gt; 5（可能存在实际应用问题）</p>
+              </div>
+              {/* 动态显示当前 Kp 的状态 */}
+              {(() => {
+                const getKpValue = () => {
+                  if ((controlMode === 'PCM' || controlMode === 'ACM') && dualLoop) {
+                    return Math.max(dualLoop.innerLoop.Kp, dualLoop.outerLoop.Kp);
+                  }
+                  return autoController?.Kp ?? 0;
+                };
+                const kp = getKpValue();
+                let status = '正常';
+                let color = 'text-green-400';
+                if (kp > 5) { status = '警告'; color = 'text-red-400'; }
+                else if (kp > 2) { status = '注意'; color = 'text-yellow-400'; }
+                return (
+                  <div className="mt-2 pt-2 border-t border-slate-600/50">
+                    <span className="text-xs text-slate-500">当前状态：</span>
+                    <span className={`text-xs font-semibold ${color}`}>{status}</span>
+                    <span className="text-xs text-slate-500 ml-2">（Kp = {kp.toFixed(2)}）</span>
+                    {/* Kp超出范围时的详细警告 */}
+                    {kp > 5 && (
+                      <div className="mt-2 p-2 bg-red-500/10 border border-red-500/30 rounded">
+                        <div className="flex items-center gap-1 text-xs text-red-400 font-semibold mb-1">
+                          <AlertTriangle className="w-3 h-3" />
+                          <span>Kp 过大风险</span>
+                        </div>
+                        <div className="text-xs text-slate-400 space-y-1">
+                          <p>• PWM 饱和风险：大误差时占空比可能超出范围</p>
+                          <p>• 噪声放大：高频测量噪声会被放大</p>
+                          <p>• 瞬态过冲：负载突变时输出电压波动较大</p>
+                          <p>• 建议降低交叉频率 fc 或增加阻尼</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+            
+                        {/* 当前使用值 */}
             <div className="mt-4 p-4 bg-slate-700/50 rounded-xl">
               <p className="text-xs text-slate-400 mb-2">当前使用值</p>
 
